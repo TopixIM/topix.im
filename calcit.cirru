@@ -282,7 +282,7 @@
                     raise "|Expected Topix Store"
               decode-map-as data 'app.schema/Store
           :examples $ []
-          :schema $ quote $ Fn T (-> Store) (:generics T)
+          :schema $ quote $ Fn T (-> Store) (:generics T) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |legacy-map-and-store-roundtrip)
             :code $ quote $ let
                 legacy $ {}

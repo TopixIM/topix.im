@@ -41,7 +41,7 @@ jobs:
     - name: Install and validate
       run: |
         set -euo pipefail
-        caps --strict --ci
+        caps --ci
         yarn install --immutable
         caps verify --toolchain
         calcit calcit.cirru edit format

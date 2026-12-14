@@ -159,6 +159,14 @@
             , &unit
           :examples $ []
           :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
+        'hud-notify! $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn hud-notify! (kind msg)
+            let
+                notify! $ js-cast hud! $ Fn String String (-> Unit) (:features :js-ffi)
+              notify! kind msg
+              , &unit
+          :examples $ []
+          :schema $ quote $ Fn String String (-> Unit) (:features :js-ffi)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             println "|Running mode:" $ if config/dev? |dev |release
@@ -167,7 +175,7 @@
                 get config/site :storage-key
                 , .unwrap
               (:some raw)
-                dispatch! $ schema/Op :hydrate-storage $ schema/normalize-store (parse-cirru-edn raw)
+                dispatch! $ schema/Op :hydrate-storage $ schema/parse-store-edn raw
               (:none) &unit
             render-app!
             add-watch! *reel :changes $ fn (reel previous) (render-app!)
@@ -204,8 +212,8 @@
               do (remove-watch! *reel :changes) (clear-cache!)
                 add-watch! *reel :changes $ fn (reel prev) (render-app!)
                 reset! *reel $ typed/refresh updater @*reel schema/store
-                hud! |ok~ |Ok
-              hud! |error build-errors
+                hud-notify! |ok~ |Ok
+              hud-notify! |error $ str build-errors
             println "|Reload finished"
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -266,21 +274,15 @@
           :schema $ quote $ Map Tag String
         'normalize-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn normalize-store (data)
-            if (struct? data)
-              struct-match data
-                Store store $ match (struct-definition store)
-                  (:some definition)
-                    if (identical? definition Store) store $ decode-map-as (&struct:to-map store) 'app.schema/Store
-                  (:none) (raise "|Expected nominal Topix Store")
-                _ other $ let
-                    wire-template $ parse-cirru-edn $ format-cirru-edn store
-                  if (struct? wire-template)
-                    if
-                      = (struct-definition other) (struct-definition wire-template)
-                      decode-map-as (&struct:to-map other) 'app.schema/Store
-                      raise "|Expected Topix Store"
-                    raise "|Expected Topix Store"
-              decode-map-as data 'app.schema/Store
+            match (try-struct->map data)
+              (:some fields)
+                struct-match data
+                  Store store $ match (struct-definition store)
+                    (:some definition)
+                      if (identical? definition Store) store $ decode-map-as fields 'app.schema/Store
+                    (:none) (raise "|Expected nominal Topix Store")
+                  _ other $ decode-map-as fields 'app.schema/Store
+              (:none) (decode-map-as data 'app.schema/Store)
           :examples $ []
           :schema $ quote $ Fn T (-> Store) (:generics T) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |legacy-map-and-store-roundtrip)
@@ -290,15 +292,28 @@
                     {} $ :data |kept
                   :content |saved
                 store $ normalize-store legacy
-                restored $ normalize-store $ parse-cirru-edn (format-cirru-edn store)
+                restored $ parse-store-edn $ format-cirru-edn store
+                restored-legacy $ parse-store-edn $ format-cirru-edn legacy
               assert= store.:content |saved
               assert= store.:states $ {} $ :reel
                 {} $ :data |kept
               assert= restored store
+              assert= restored-legacy store
               assert= (normalize-store store) store
               assert=
                 identical? (normalize-store store) store
                 , true
+        'parse-store-edn $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn parse-store-edn (raw)
+            match (try-parse-cirru-edn-as raw Store)
+              (:ok parsed) parsed
+              (:err _)
+                match
+                  try-parse-cirru-edn-as raw $ Map Tag StateValue
+                  (:ok legacy) (normalize-store legacy)
+                  (:err msg) (raise msg)
+          :examples $ []
+          :schema $ quote $ Fn String (-> Store)
         'store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def store
             Store :states ({}) :content |

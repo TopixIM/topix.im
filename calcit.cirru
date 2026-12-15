@@ -156,7 +156,7 @@
           :code $ quote $ defn dispatch! (op)
             when config/dev? $ println |Dispatch: op
             reset! *reel $ typed/record-op updater @*reel op (generate-id!) (host/now-ms)
-            , &unit
+            render-app!
           :examples $ []
           :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
         'hud-notify! $ %{} 'CodeEntry (:doc |)
@@ -178,7 +178,6 @@
                 dispatch! $ schema/Op :hydrate-storage $ schema/parse-store-edn raw
               (:none) &unit
             render-app!
-            add-watch! *reel :changes $ fn (reel previous) (render-app!)
             listen-devtools! |a on-control!
             set-before-unload! $ fn (event) (persist-storage!)
             set-interval! persist-storage! 60000
@@ -195,9 +194,9 @@
         'on-control! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-control! (control)
             reset! *reel $ typed/apply-control updater @*reel control
-            , &unit
+            render-app!
           :examples $ []
-          :schema $ quote $ Fn typed/Control (-> Unit) (:features :io :state)
+          :schema $ quote $ Fn typed/Control (-> Unit) (:features :io :js-ffi :state)
         'persist-storage! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn persist-storage! ()
             storage-set!
@@ -209,9 +208,9 @@
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors)
-              do (remove-watch! *reel :changes) (clear-cache!)
-                add-watch! *reel :changes $ fn (reel prev) (render-app!)
+              do (clear-cache!)
                 reset! *reel $ typed/refresh updater @*reel schema/store
+                render-app!
                 hud-notify! |ok~ |Ok
               hud-notify! |error $ str build-errors
             println "|Reload finished"

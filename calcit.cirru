@@ -89,7 +89,7 @@
                   space-x 8
                   <> (:about item)
                     {} $ :color $ hsl 0 0 70
-          :schema $ quote $ Fn (List Project) (-> respo.schema/Element)
+          :schema $ quote $ Fn (List Project) (-> respo.schema/Element) (:features :io)
         'style-logo-spin $ %{} 'CodeEntry
           :code $ quote $ defstyle style-logo-spin
             {} $ |& $ {} (:margin-left -10)
